@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Welspun Corp Ltd — Deep-Dive Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#04080f; --panel:#0a1220; --panel2:#0c1626; --border:#17233b;
+  --accent:#f0a500; --text:#e8edf6; --muted:#8a94a6; --faint:#5a6577;
+  --red:#ff5964; --green:#37d39b; --blue:#5aa9ff; --purple:#b48cff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;line-height:1.55;padding-bottom:92px;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.disp{font-family:'Syne',sans-serif;font-weight:700;letter-spacing:-.01em;margin:0}
+.mono,.num{font-family:'JetBrains Mono',monospace}
+a{color:var(--blue)}
+
+/* header */
+header{background:linear-gradient(180deg,#0a1220,#070d18);border-bottom:1px solid var(--border);padding:16px 18px 14px}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.tkr{font-family:'Syne';font-weight:800;font-size:20px}
+.tkr .sub{font-weight:600;color:var(--muted);font-size:12px;display:block;letter-spacing:0}
+.badge{font-family:'Syne';font-weight:800;font-size:13px;padding:5px 12px;border-radius:6px;border:1px solid;letter-spacing:.04em}
+.badge.hold{color:var(--accent);border-color:var(--accent);background:rgba(240,165,0,.08)}
+.asof{color:var(--faint);font-size:11px;font-family:'JetBrains Mono'}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+@media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(7,1fr)}}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.kpi .k{color:var(--faint);font-size:9.5px;text-transform:uppercase;letter-spacing:.08em}
+.kpi .v{font-family:'JetBrains Mono';font-weight:700;font-size:15px;margin-top:2px}
+.kpi .v.dn{color:var(--red)}.kpi .v.up{color:var(--green)}.kpi .v.am{color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:10.5px;color:var(--muted);align-items:center}
+.legend b{color:var(--faint);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
+
+/* nav */
+.navtop{display:none}
+@media(min-width:900px){
+  body{padding-bottom:0}
+  .navtop{display:flex;flex-wrap:wrap;gap:5px;position:sticky;top:0;z-index:30;background:rgba(4,8,15,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:9px 14px}
+  .navtop button{flex:0 0 auto}
+  .navbot{display:none!important}
+}
+.navtop button{font-family:'JetBrains Mono';font-size:11px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 9px;cursor:pointer;white-space:nowrap}
+.navtop button:hover{color:var(--text);border-color:var(--border)}
+.navtop button.on{color:var(--accent);border-color:var(--accent);background:rgba(240,165,0,.08)}
+.navtop button .nn{color:var(--faint);margin-right:5px}
+.navtop button.on .nn{color:var(--accent)}
+
+.navbot{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;overflow-x:auto;scroll-snap-type:x proximity;background:rgba(6,11,20,.97);backdrop-filter:blur(10px);border-top:1px solid var(--border);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+.navbot::-webkit-scrollbar{display:none}
+.navbot button{scroll-snap-align:center;flex:0 0 auto;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:none;color:var(--faint);cursor:pointer;padding:4px 6px}
+.navbot button .nn{font-family:'JetBrains Mono';font-weight:700;font-size:15px}
+.navbot button .nl{font-size:9px;line-height:1.1;text-align:center;max-width:66px}
+.navbot button.on{color:var(--accent)}
+
+/* panels */
+main{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+.panel{display:none;animation:fade .25s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ptop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:16px}
+.ptop .pn{font-family:'JetBrains Mono';font-weight:700;color:var(--accent);font-size:14px}
+.ptop h2{font-size:21px}
+.ptop .bud{margin-left:auto;color:var(--faint);font-size:10.5px;font-family:'JetBrains Mono'}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:15px 16px;margin-bottom:13px}
+.card h3{font-size:14px;color:var(--accent);margin-bottom:8px;font-family:'Syne';font-weight:700}
+p{margin:0 0 10px}
+.grid2{display:grid;gap:13px}
+@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+
+/* anti-fabrication kit */
+.t{font-family:'JetBrains Mono';font-weight:700;font-size:9.5px;padding:1px 5px;border-radius:4px;border:1px solid;vertical-align:middle;white-space:nowrap}
+.tf{color:var(--green);border-color:rgba(55,211,155,.5);background:rgba(55,211,155,.08)}
+.te{color:var(--accent);border-color:rgba(240,165,0,.5);background:rgba(240,165,0,.08)}
+.to{color:var(--purple);border-color:rgba(180,140,255,.5);background:rgba(180,140,255,.08)}
+.src{font-family:'JetBrains Mono';font-size:9.5px;color:var(--blue);border:1px solid rgba(90,169,255,.4);background:rgba(90,169,255,.07);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.nd{font-family:'JetBrains Mono';font-weight:700;font-size:10px;color:var(--red);border:1px dashed var(--red);border-radius:4px;padding:1px 6px;letter-spacing:.03em}
+.flag{color:var(--red);font-weight:700}
+b.pos{color:var(--green)}
+.callout{border:1px solid var(--red);border-left:4px solid var(--red);background:rgba(255,89,100,.06);border-radius:8px;padding:11px 13px;margin:12px 0}
+.callout.pos{border-color:var(--green);border-left-color:var(--green);background:rgba(55,211,155,.06)}
+.callout .ct{font-family:'Syne';font-weight:700;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+.callout.pos .ct{color:var(--green)}
+.conf{border-left:3px solid var(--accent);background:rgba(240,165,0,.05);padding:8px 12px;margin-top:14px;border-radius:0 6px 6px 0;font-size:12px;color:var(--muted)}
+.conf b{color:var(--accent);font-family:'JetBrains Mono';font-weight:700}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 8px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border)}
+th{color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td.n,th.n{text-align:right;font-family:'JetBrains Mono'}
+tr td:first-child{color:var(--muted)}
+tbody tr:hover{background:rgba(255,255,255,.015)}
+.hi td{color:var(--text)!important;font-weight:600}
+.hi td:first-child{color:var(--text)!important}
+.g{color:var(--green)}.r{color:var(--red)}.a{color:var(--accent)}
+
+ul{margin:0 0 10px;padding-left:18px}li{margin-bottom:6px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kv:last-child{border-bottom:none}.kv .kk{color:var(--muted)}.kv .vv{font-family:'JetBrains Mono';font-weight:600}
+.chartbox{position:relative;height:290px;margin:6px 0 4px}
+.cap{font-size:11px;color:var(--faint);font-style:italic;margin:2px 0 6px}
+.pill{display:inline-block;font-family:'JetBrains Mono';font-size:10px;padding:2px 7px;border-radius:10px;border:1px solid var(--border);color:var(--muted);margin:2px 3px 2px 0}
+.pill.g{color:var(--green);border-color:rgba(55,211,155,.4)}
+.pill.r{color:var(--red);border-color:rgba(255,89,100,.4)}
+.pill.a{color:var(--accent);border-color:rgba(240,165,0,.4)}
+.foot{color:var(--faint);font-size:11px;text-align:center;padding:22px 10px 8px;border-top:1px solid var(--border);margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="tkr">WELSPUN CORP LTD<span class="sub">NSE: WELCORP · BSE: 532144 · Line pipes / DI pipes</span></div>
+    <span class="badge hold">HOLD</span>
+    <span class="asof">as of 27 Jul 2026 · a view over the deep-dive memo</span>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">CMP</div><div class="v">₹1,596.9</div></div>
+    <div class="kpi"><div class="k">Fair value (base / PW)</div><div class="v am">₹1,530 / 1,566</div></div>
+    <div class="kpi"><div class="k">Up/downside</div><div class="v dn">≈ −2%</div></div>
+    <div class="kpi"><div class="k">Mkt cap</div><div class="v">₹42,125cr</div></div>
+    <div class="kpi"><div class="k">P/E (clean · reported)</div><div class="v am">~25x · 18.2x</div></div>
+    <div class="kpi"><div class="k">1Y return</div><div class="v up">+77.9%</div></div>
+    <div class="kpi"><div class="k">Order book</div><div class="v">₹24,750cr</div></div>
+  </div>
+  <div class="legend">
+    <b>Key</b>
+    <span class="t tf">[F]</span>fact
+    <span class="t te">[E]</span>estimate
+    <span class="t to">[O]</span>opinion
+    <span class="src">source · period</span>
+    <span class="nd">NOT DISCLOSED</span>
+    <span class="flag">red flag</span>
+  </div>
+</header>
+
+<nav class="navtop" id="navTop"></nav>
+<main id="main"></main>
+<nav class="navbot" id="navBot"></nav>
+
+<script>
+const TABS = [
+{n:'01',label:'Verdict',title:'Verdict up front',bud:'≤200w',body:`
+<div class="callout" style="border-color:var(--accent);border-left-color:var(--accent);background:rgba(240,165,0,.06)">
+  <div class="ct" style="color:var(--accent)">Call · HOLD</div>
+  Fresh money at CMP: <b>Avoid / accumulate only on a pullback.</b> Existing holders from lower: hold &amp; trail. <span class="t to">[O]</span>
+</div>
+<div class="card"><h3>Thesis in one sentence</h3>
+<p>A genuinely best-in-class, net-cash, margin-expanding global pipe franchise riding real US/Saudi/India demand — but a <b>structurally cyclical</b> business trading at <b>~24–26x clean earnings (≈60% above its own 5-yr median) near an all-time high after doubling in six months</b>, with reported profit repeatedly flattered by divestment gains. The quality is real and the price already reflects it. <span class="t to">[O]</span></p></div>
+<div class="grid2">
+<div class="card"><h3>Fair value &amp; horizon</h3>
+<div class="kv"><span class="kk">Base target (12–18m)</span><span class="vv a">₹1,530</span></div>
+<div class="kv"><span class="kk">Probability-weighted</span><span class="vv a">₹1,566</span></div>
+<div class="kv"><span class="kk">vs CMP ₹1,596.9</span><span class="vv r">≈ −2%</span></div>
+<p style="margin-top:8px;font-size:12px;color:var(--muted)">Prob-weighted fair value ≈ current price → <b>no margin of safety.</b> <span class="t te">[E]</span></p></div>
+<div class="card"><h3>The single biggest reason this fails</h3>
+<p>The pipe / oil-&amp;-gas capex <b>cycle turns</b> and the 26x multiple compresses toward its ~15x historical median on flat-to-down earnings → a <span class="flag">40–50% drawdown</span>. This is a cyclical priced as a compounder. <span class="t to">[O]</span></p></div>
+</div>
+<div class="card"><h3>Kill criteria — dated &amp; observable</h3>
+<ul>
+<li>Order book falls below <b>₹22,000 cr</b> at the Q2/Q3 FY27 print (from ₹24,750 cr, 22-Jul-26) — inflow stalling.</li>
+<li><b>US LSAW (Little Rock) commissioning slips beyond Q1 FY28</b>, or first-year volume guide cut below 150 KMT.</li>
+<li><b>Consolidated EBITDA margin below 12% for two consecutive quarters</b> (Q1FY27 was 18.5%).</li>
+</ul></div>
+<div class="conf"><b>Conviction: MEDIUM.</b> Uncertainty is in the <b>business</b> (cyclical-earnings durability + execution timing), not the <b>data</b> (data quality is good).</div>
+`},
+
+{n:'02',label:'Business',title:'Business & value chain',bud:'≤400w',body:`
+<p>Welspun turns steel into large pipes and sells them to whoever moves oil, gas or water across distance — plus a growing consumer/industrial tail. Steel is <b>largely a back-to-back pass-through</b>, so it earns a conversion margin, not a commodity bet. <span class="src">Business Overview · Jul 26</span> <span class="t tf">[F]</span></p>
+<div class="card"><h3>Four engines</h3>
+<table><thead><tr><th>Segment</th><th>Role</th><th class="n">FY26 rev</th><th class="n">PBIT margin</th></tr></thead><tbody>
+<tr class="hi"><td>Steel Products (line + DI + TMT + WSSL)</td><td>Cash engine</td><td class="n">₹16,134cr</td><td class="n g">12.6%</td></tr>
+<tr><td>Others (Sintex consumer)</td><td>Optionality</td><td class="n">₹636cr</td><td class="n r">−16%</td></tr>
+</tbody></table>
+<p style="font-size:12px;color:var(--muted)">Reported in only <b>two</b> segments. <span class="flag">No split of line-pipe vs DI vs TMT vs geography within "Steel Products"</span> — a real transparency gap. Steel PBIT margin rose from 3.5% (FY23) → 12.6% (FY26). <span class="src">Stockscans · Jul 26</span> <span class="t tf">[F]</span></p></div>
+<div class="grid2">
+<div class="card"><h3>Value chain &amp; pricing power</h3>
+<ul>
+<li><b>Line pipes:</b> world's largest welded maker; US (Little Rock), India (Anjar/Bhopal), Saudi associate (EPIC). <span class="t tf">[F]</span></li>
+<li><b>DI pipes:</b> integrated Anjar (blast furnace→pipe), 600 KMTPA, share 9%→13%. <span class="t tf">[F]</span></li>
+<li><b>WSSL:</b> 55%-owned, listed; niche nuclear/aerospace/power. <span class="t tf">[F]</span></li>
+<li><b>Sintex:</b> big TAM claim, tiny &amp; loss-making today. <span class="t tf">[F]</span></li>
+</ul></div>
+<div class="card"><h3>Critical dependencies</h3>
+<ul>
+<li>Global oil &amp; gas + government water capex cycles.</li>
+<li>US plant utilisation (>30% domestic share; behind tariff walls).</li>
+<li>&gt;50 O&amp;G-major qualifications + hydrogen-grade approvals = the entry barrier. <span class="t tf">[F]</span></li>
+<li>Top-5 customer &amp; top-supplier concentration: <span class="nd">NOT DISCLOSED</span></li>
+</ul></div>
+</div>
+<div class="conf"><b>Confidence: MEDIUM</b> — segment/customer granularity genuinely undisclosed; AR segment note would raise it.</div>
+`},
+
+{n:'03',label:'Industry',title:'Industry & competitive position',bud:'≤500w',body:`
+<p>Leader in a <b>cyclical, capex-derived</b> industry: pipe demand is a derivative of oil &amp; gas midstream spend, government water schemes, and US LNG/data-centre power. <span class="t to">[O]</span></p>
+<div class="card"><h3>Porter's five forces (1 benign → 5 hostile)</h3>
+<table><thead><tr><th>Force</th><th class="n">Score</th><th>Evidence anchor</th></tr></thead><tbody>
+<tr><td>Rivalry</td><td class="n a">3</td><td>Few large-diameter LSAW players; US ~2; but bidding is price-competitive</td></tr>
+<tr><td>Buyer power</td><td class="n a">3</td><td>Large O&amp;G/EPC/PSU buyers; qualifications limit who can bid</td></tr>
+<tr><td>Supplier power</td><td class="n g">2</td><td>Steel pass-through transfers risk to customer</td></tr>
+<tr><td>New entrants</td><td class="n g">2</td><td>&gt;50 qualifications, DNV H₂ lab — multi-year to replicate</td></tr>
+<tr><td>Substitutes</td><td class="n g">2</td><td>Welded steel pipe is the default for high-pressure transport</td></tr>
+</tbody></table></div>
+<div class="callout"><div class="ct">Pricing-power test — the honest one</div>
+Did gross margin hold in the last downcycle? <b>No.</b> FY21→FY23: <span class="r">GPM 33.5% → 26.9% → 25.7%</span>, OPM <span class="r">11.1% → 5.0%</span>, PAT <span class="flag">−76% (₹838cr→₹199cr)</span>. This is a cyclical, <b>not</b> a pricing-power franchise. Recent margin expansion is mix + cycle-up, not durable pricing. <span class="src">Stockscans · Jul 26</span> <span class="t tf">[F]</span></div>
+<div class="grid2">
+<div class="card"><h3>Moat</h3><p>Real but narrow — an <b>approval + scale intangible</b> (qualifications, integrated Anjar, US local-content). <b>Not</b> a pricing-power moat. <span class="t to">[O]</span></p></div>
+<div class="card"><h3>Share &amp; TAM</h3><p>US line-pipe &gt;30%; India DI 9%→13% <span class="t tf">[F, company]</span>. Water/river-interlinking &amp; Sintex ₹85,000cr TAMs are <b>company-claimed marketing figures</b> — directional only. <span class="t tf">[F]</span></p></div>
+</div>
+<div class="conf"><b>Confidence: MEDIUM-HIGH</b> on cyclicality (numbers unambiguous); LOW on TAM (company-claimed).</div>
+`},
+
+{n:'04',label:'Peers',title:'Peer comparison',bud:'table + 300w',body:`
+<div class="card"><h3>Peer set (TTM)</h3>
+<div style="overflow-x:auto"><table><thead><tr><th>Metric</th><th class="n">WELCORP</th><th class="n">Jindal Saw</th><th class="n">Jai Balaji</th><th class="n">Electrosteel</th><th class="n">Ind. med</th></tr></thead><tbody>
+<tr><td>Mkt cap (₹cr)</td><td class="n">42,125</td><td class="n">16,330</td><td class="n">5,587</td><td class="n">4,457</td><td class="n">10,958</td></tr>
+<tr class="hi"><td>Rev 3Y CAGR</td><td class="n g">19.8%</td><td class="n">0.1%</td><td class="n r">−1.8%</td><td class="n r">−5.9%</td><td class="n r">−0.9%</td></tr>
+<tr class="hi"><td>ROE / ROCE</td><td class="n g">17.7/20.5</td><td class="n">7.4/9.8</td><td class="n">5.8/9.7</td><td class="n">2.7/4.9</td><td class="n">6.6/9.7</td></tr>
+<tr class="hi"><td>OPM / PAT%</td><td class="n g">13.9/13.4</td><td class="n">10.6/3.3</td><td class="n">6.0/2.3</td><td class="n">6.1/2.7</td><td class="n">8.4/3.0</td></tr>
+<tr><td>P/E (reported)</td><td class="n a">18.2x*</td><td class="n">24.9x</td><td class="n">43.1x</td><td class="n">27.5x</td><td class="n">26.2x</td></tr>
+<tr><td>EV/EBITDA</td><td class="n">17.3x</td><td class="n">10.5x</td><td class="n">17.0x</td><td class="n">15.8x</td><td class="n">16.4x</td></tr>
+<tr class="hi"><td>P/B</td><td class="n a">4.6x</td><td class="n">1.3x</td><td class="n">2.5x</td><td class="n">0.75x</td><td class="n">1.9x</td></tr>
+<tr><td>Net D/E</td><td class="n">0.26</td><td class="n">0.37</td><td class="n">0.18</td><td class="n">0.26</td><td class="n">0.26</td></tr>
+</tbody></table></div>
+<p class="cap">*Reported P/E 18.2x is flattered by the ₹548cr one-time EPIC gain in TTM → clean ~24–26x. Forward peer multiples: <span class="nd">NOT AVAILABLE</span>. <span class="src">Stockscans · Jul 26</span></p></div>
+<div class="card"><h3>Read</h3>
+<p>The two metrics where WELCORP is genuinely better: <b>returns (ROE/ROCE ~2–3x the field)</b> and <b>growth (only name with real revenue growth)</b>. Its P/B premium (4.6x vs 1.9x) is <b>earned</b> by the ROE gap.</p>
+<p><span class="flag">"Cheaper P/E than industry" is a mirage</span> — peers' high P/Es reflect <b>collapsed earnings</b>, not richness. Jindal Saw is the only true comparable. On EV/EBITDA (17.3x vs 16.4x) WELCORP is only in line with far-inferior peers — the one lens where it isn't obviously expensive. The valid benchmark is its <b>own history</b> (tab 16), where it's expensive on every metric.</p></div>
+<div class="conf"><b>Confidence: MEDIUM</b> — peer comparability is the weak point; a global pipe-peer set would sharpen it.</div>
+`},
+
+{n:'05',label:'Rev mix',title:'Revenue concentration & product economics',bud:'≤300w',body:`
+<div class="card"><h3>Product economics</h3>
+<ul>
+<li>SKU-level split: <span class="nd">NOT DISCLOSED</span> beyond two segments.</li>
+<li><b>Highest-margin:</b> US line pipes (booked to FY28) + value-added / H₂-grade. <span class="t to">[O]</span></li>
+<li><b>Lowest / loss:</b> TMT rebars (util fell to ~62% FY26 <span class="t tf">[F]</span>) &amp; commodity spiral; <span class="flag">Sintex loss-making (−16% PBIT)</span>. <span class="t tf">[F]</span></li>
+<li><b>Mix shifting favourably</b> to US + DI + value-added → OPM 9.0%→13.9% (FY24→TTM). <span class="t tf">[F]</span></li>
+</ul></div>
+<div class="grid2">
+<div class="card"><h3>Lifecycle</h3>
+<p><span class="pill a">Line pipes — mature/cyclical-growth</span> <span class="pill g">DI — growth</span> <span class="pill">Sintex/OPVC — early/unproven</span> <span class="pill">WSSL — niche scaling</span> <span class="t to">[O]</span></p></div>
+<div class="card"><h3>Concentration risks</h3>
+<ul>
+<li>Tender / order-book dependence (opaque firm-vs-LOI split).</li>
+<li>PSU water-scheme funding cyclicality (company flags Jal Jeevan funding constraints). <span class="t tf">[F]</span></li>
+<li>US-plant &amp; Saudi-associate single-geography exposure.</li>
+</ul></div>
+</div>
+<div class="conf"><b>Confidence: LOW-MEDIUM</b> — driven by the two-segment disclosure limit.</div>
+`},
+
+{n:'06',label:'Growth',title:'Growth engine (order-book frame)',bud:'≤500w',body:`
+<div class="card"><h3>Order book</h3>
+<div class="kv"><span class="kk">22-Jul-2026</span><span class="vv a">₹24,750 cr</span></div>
+<div class="kv"><span class="kk">Sep-2025</span><span class="vv">₹23,500 cr</span></div>
+<p style="margin-top:8px;font-size:12px;color:var(--muted)">Book-to-bill ~1.5x FY26 revenue, but <b>grinding up only ~5% over three quarters</b> — not exploding. US "almost booked to FY28"; Little Rock spiral 85–90% util. <span class="src">Presentation / Growth · Jul 26</span> <span class="t tf">[F]</span></p></div>
+<div class="grid2">
+<div class="card"><h3>Real — funded / under construction</h3>
+<ul>
+<li><b>US LSAW (Little Rock, 300 KMT)</b> — end-CY26; ~₹1,700cr orders booked.</li>
+<li><b>US HFIW → 24-inch (350 KMTPA)</b> — end-Q1 FY27; NGL orders.</li>
+<li><b>Saudi LSAW (350 KMTPA)</b> — FY27 <span class="flag">(slipped ~1yr from Q4FY26)</span>.</li>
+<li><b>Saudi DI (250 KMTPA)</b> — FY27; NWC approvals + anti-dumping tailwind.</li>
+<li><b>DI → 600 KMTPA (Anjar)</b> — <b class="pos">commissioned Oct-2025</b>.</li>
+</ul><span class="t tf">[F, Guidance/Growth]</span></div>
+<div class="card"><h3>Aspirational — announced</h3>
+<ul>
+<li>India river-interlinking (Ken-Betwa ₹44,605cr; Ramjal ~800k MT) — "converting from Q1FY27" <b>not yet firm orders</b>.</li>
+<li>Sintex 5% of ₹85,000cr TAM by FY30.</li>
+</ul><span class="t tf">[F, company]</span></div>
+</div>
+<div class="callout"><div class="ct">Historical conversion rate — how to read the announcements</div>
+Management delivered the DI/TMT Anjar plants but <span class="flag">serially slips project timelines ~1 year</span> (Saudi LSAW, Middle-East DI) and <b>scaled Sintex capex from ₹2,300cr to ₹1,300cr</b>. <b>Read today's commissioning dates with a 1–2 quarter slip built in.</b> <span class="t to">[O]</span></div>
+<div class="card"><h3>Capex intensity</h3><p>₹5,500cr multi-year (FY25–27) ≈ <b>85% of net block</b> — a big bet, but <b class="pos">funded by internal accruals</b> (OCF ₹3,204cr &gt; FY26 capex ₹2,532cr), no debt/dilution. Plant-level asset turns: <span class="nd">NOT DISCLOSED</span>. <span class="t tf">[F]</span></p></div>
+<div class="conf"><b>Confidence: MEDIUM</b> — projects real and funded; timing &amp; first-year ramp are the risk.</div>
+`},
+
+{n:'07',label:'Financials',title:'Financial performance & unit economics',bud:'≤600w',body:`
+<div class="card"><h3>10-year record (consolidated, ₹cr)</h3>
+<div style="overflow-x:auto"><table><thead><tr><th>FY</th><th class="n">Rev</th><th class="n">EBITDA</th><th class="n">OPM%</th><th class="n">PAT</th><th class="n">ROCE%</th><th class="n">CFO</th></tr></thead><tbody>
+<tr><td>FY20</td><td class="n">9,957</td><td class="n">1,160</td><td class="n">11.7</td><td class="n">692</td><td class="n">30.8</td><td class="n">648</td></tr>
+<tr><td>FY21</td><td class="n">7,153</td><td class="n">795</td><td class="n">11.1</td><td class="n">838</td><td class="n">23.1</td><td class="n">774</td></tr>
+<tr><td>FY22</td><td class="n">6,505</td><td class="n">472</td><td class="n r">7.3</td><td class="n">444</td><td class="n r">11.8</td><td class="n">218</td></tr>
+<tr><td>FY23</td><td class="n">9,758</td><td class="n">485</td><td class="n r">5.0</td><td class="n r">199</td><td class="n r">7.1</td><td class="n r">−185</td></tr>
+<tr><td>FY24</td><td class="n">17,340</td><td class="n">1,561</td><td class="n">9.0</td><td class="n">1,136</td><td class="n">22.8</td><td class="n">1,306</td></tr>
+<tr><td>FY25</td><td class="n r">13,978</td><td class="n">1,668</td><td class="n">11.9</td><td class="n">1,902</td><td class="n g">30.2</td><td class="n">1,504</td></tr>
+<tr class="hi"><td>FY26</td><td class="n">16,770</td><td class="n">2,236</td><td class="n g">13.3</td><td class="n">1,620</td><td class="n">20.5</td><td class="n g">3,204</td></tr>
+<tr class="hi"><td>TTM</td><td class="n">17,300</td><td class="n">2,403</td><td class="n g">13.9</td><td class="n">2,319</td><td class="n">—</td><td class="n">—</td></tr>
+</tbody></table></div></div>
+<div class="callout"><div class="ct">The single most important observation</div>
+<b>Earnings are violently cyclical, not a smooth compound.</b> Revenue swung 17,340 (FY24) → 13,978 (FY25, −19%) → 16,770; <span class="flag">PAT collapsed 76% in FY23</span>. Do not read the FY24→FY26 climb as structural compounding — it's the pipe cycle turning up + US ramp + divestment gains. <span class="t tf">[F]</span></div>
+<div class="chartbox"><canvas id="c07a"></canvas></div>
+<p class="cap">Revenue (bars) vs OPM% (line): revenue is lumpy and cyclical; margin has stepped up on mix — but fell to 5% in the last downcycle.</p>
+<div class="grid2">
+<div class="chartbox"><canvas id="c07b"></canvas></div>
+<div class="chartbox"><canvas id="c07c"></canvas></div>
+</div>
+<p class="cap">Left — ROCE/ROE vs a ~13% cost-of-capital line. Right — capital employed (bars) vs EBIT (line): the compounding test; RoIIC ~18–21% on a 5Y basis. <span class="t te">[E]</span></p>
+<div class="grid2">
+<div class="card"><h3>Working capital</h3><p>CCC 40→87→85 days; <b>inventory 70→173→166 days</b> (Q1FY27: 189). A working-capital-heavy business. <span class="flag">The "NWC can run negative" claim is contradicted at group level.</span> <span class="t tf">[F]</span></p></div>
+<div class="card"><h3>Headline vs operating returns</h3><p>Reported ROCE 20.5% is <b>lifted ~4 pts by lumpy Other Income</b> (₹478cr FY26; ₹1,264cr FY25). <b>Operating ROCE ex-other-income ≈ 16%.</b> <span class="t te">[E]</span></p></div>
+</div>
+<div class="conf"><b>Confidence: HIGH</b> — financials clean and internally consistent.</div>
+`},
+
+{n:'08',label:'Forensic',title:'Forensic & accounting quality',bud:'≤500w',body:`
+<div class="callout pos"><div class="ct">Cash conversion — STRONG (clean)</div>
+9-year (FY18–26): cumulative <b>CFO ₹9,075cr ÷ PAT ₹7,067cr = 1.28</b> (&gt;0.7 ✓); <b>CFO ÷ EBITDA = 0.95</b> (&gt;0.6 ✓). Since PAT includes ~₹1,086cr of non-CFO exceptional gains, operating cash conversion is if anything understated. <b class="pos">The cash is real.</b> <span class="t te">[E]</span></div>
+<div class="chartbox"><canvas id="c08"></canvas></div>
+<p class="cap">Cumulative ΣCFO / ΣEBITDA / ΣPAT (FY18–26, ₹cr): CFO exceeds both EBITDA and PAT cumulatively — a clean cash signal.</p>
+<div class="callout"><div class="ct">Earnings quality — flattered by exceptionals (the main finding)</div>
+Reported PAT leans on one-offs: <b>FY25 ₹843cr</b> (Nauyaan 74% ₹382.7cr + EPIC block ₹377.8cr), FY24 ₹105cr, FY21 ₹138cr, <b>Q1FY27 ₹548cr EPIC gain</b>. Clean path: FY24 ~1,031 → FY25 ~1,059 → FY26 1,620 → TTM ~1,771. <b class="pos">Good for the bull: clean earnings still grew ~53% FY25→26 on operations</b> — not only gains. Bad: the market's "18x" anchors on the inflated number. <span class="t tf">[F]</span> <span class="t te">[E]</span></div>
+<div class="grid2">
+<div class="card"><h3>Balance-sheet / structure</h3>
+<ul>
+<li><span class="flag">Consol borrowings ₹2,355cr but standalone only ₹430cr</span> → ₹1,925cr sits in subsidiaries, structurally senior; incl. US$ term loan ₹948cr at Welspun Pipes Inc. (secured, matures Aug-29). <span class="t tf">[F]</span></li>
+<li>Contingents ~₹3,679cr ≈ <b>40% of net worth</b> (disputed tax ₹1,079cr static; guarantees ₹1,416cr). <span class="t te">[E]</span></li>
+<li>Sintex-BAPL <b>₹286cr unrecognised DTA</b> ("uncertain future profits"). <span class="t tf">[F]</span></li>
+</ul></div>
+<div class="card"><h3>Disclosure &amp; RPT</h3>
+<ul>
+<li>Revenue recognition a <b>Key Audit Matter FY21–26</b>; order book "~$2.5bn" — firm-vs-LOI split undisclosed. <span class="t tf">[F]</span></li>
+<li><span class="flag">RPTs:</span> raw-material from a director's family firm; <b>NEW Q1FY27: buying 51% of WCPGL captive power from promoter co Welspun Living for ₹67.66cr</b> (arm's-length claimed). <span class="src">web · 26-Jul-26</span> <span class="t tf">[F]</span></li>
+<li>Only 2 segments → profitable core's geographic economics hidden. <span class="t to">[O]</span></li>
+</ul></div>
+</div>
+<div class="callout pos"><div class="ct">Auditor — clean</div>Unqualified opinions across the decade, clean rotation, no resignation/qualification beyond the standard KAM. A genuine positive. <span class="t tf">[F]</span></div>
+<p style="font-size:12px;color:var(--muted)">StockScans scorecard 6.4/10 "Minor Findings" — Earnings Quality 6 · BS Integrity 6 · Promoter/Gov/RPT 6 · Audit/Disclosure 8. <span class="src">Forensic · Jul 26</span></p>
+<div class="conf"><b>Confidence: MEDIUM-HIGH</b> — computes firm; RPT quantum needs the AR's RPT note.</div>
+`},
+
+{n:'09',label:'Management',title:'Management & promoter track record',bud:'≤400w',body:`
+<div class="card"><h3>Promoter</h3><p>B.K. Goenka (b.1966), founder/chairman of Welspun World (~$2.2bn) — a sprawling group: Welspun Living (textiles), Welspun Enterprises (infra), Welspun Corp (pipes). <span class="t tf">[F]</span></p></div>
+<div class="callout"><div class="ct">Historical regulatory blemish</div>
+Per Forbes (2015), <b>an adverse SEBI order once banned some Welspun promoter entities from the capital markets over alleged stock manipulation</b>, during the 2009–11 period when an aggressive backward-integration push (sponge iron, steel, power, infra) <b>backfired and over-leveraged the group</b>. Relevant to today's multi-front expansion — though today's version is disciplined (net cash, OCF-funded), reading as a lesson learned. No <i>current</i> SEBI/SAT debarment found in sources checked. <span class="src">Forbes '15 / web</span> <span class="t tf">[F]</span> <span class="t to">[O]</span></div>
+<div class="grid2">
+<div class="card"><h3>Governance flags — persistent</h3>
+<ul>
+<li><span class="flag">Chairman commission @1% of consol PAT</span>: ₹1.97cr (FY20) → proposed <b>₹21.34cr (FY26)</b> for a <i>Non-Executive</i> chair. <b>Public institutions 38–49% against across 3 AGMs (41.0% at 17-Jul-26)</b> — passes on promoter+retail votes. <span class="t tf">[F]</span></li>
+<li><b>Son-in-law Aneesh Misra</b> appointed to the board (AGM 17-Jul-26). <span class="t tf">[F]</span></li>
+<li>MD Vipul Mathur <b>ESOP perquisite ₹84cr FY25</b>, excluded from stated ₹8cr salary. <span class="t tf">[F]</span></li>
+</ul></div>
+<div class="card"><h3>Holding &amp; alignment</h3>
+<div class="kv"><span class="kk">Promoter (Jun-26)</span><span class="vv">49.73%</span></div>
+<div class="kv"><span class="kk">Drift from peak (Mar-24)</span><span class="vv r">−0.4 pt</span></div>
+<div class="kv"><span class="kk">Pledge</span><span class="vv g">0%</span></div>
+<div class="kv"><span class="kk">Chairman comm / PAT</span><span class="vv a">~1.3%</span></div>
+<p style="margin-top:6px;font-size:12px;color:var(--muted)">Pledge clean; small stake drift — monitor. <span class="t tf">[F]</span></p></div>
+</div>
+<div class="card"><h3>Would I hand this team my money?</h3><p>Operationally, yes — they build and run world-class assets and convert to cash. <b>On governance, with one hand on the exit</b> — the pay/RPT/family pattern is a permanent minority friction that caps the multiple you should pay. <span class="t to">[O]</span></p></div>
+<div class="conf"><b>Confidence: MEDIUM</b> — governance facts well-evidenced; a primary RPT/litigation search would raise it.</div>
+`},
+
+{n:'10',label:'Cap alloc',title:'Capital allocation',bud:'≤400w',body:`
+<div class="grid2">
+<div class="card"><h3>Capex — disciplined this cycle</h3><p>FY26 capex ₹2,532cr fully funded by OCF ₹3,204cr; ₹5,500cr FY25–27 into the <b>core</b>. <b class="pos">Net cash grew to ₹1,627cr (FY26) → ₹2,336cr (Q1FY27) despite the spend.</b> Plant-level IRR/asset-turn <span class="nd">NOT DISCLOSED</span> — outcome targets given instead. <span class="t tf">[F]</span></p></div>
+<div class="card"><h3>Acquisitions — mixed</h3><p>Sintex (2023) extended TAM but is <b>loss-making with ₹286cr unrecognised DTA</b>. WSSL stake 51%→55%. Q1FY27 WCPGL captive-power buy from a promoter entity (RPT). <span class="t tf">[F]</span></p></div>
+</div>
+<div class="card"><h3>Divestments — active recycling</h3><p>Plates &amp; Coils sold 2021 (asset-light); Nauyaan 74% (FY25); EPIC staged sell-downs (35%→26.5%→22% + Q1FY27). Sensible pruning — <span class="flag">but the gains simultaneously flatter reported PAT</span>. <span class="t tf">[F]</span></p></div>
+<div class="grid2">
+<div class="card"><h3>Dividend</h3><div class="kv"><span class="kk">Annual</span><span class="vv">~₹131 cr</span></div><div class="kv"><span class="kk">Payout</span><span class="vv">~8% of PAT</span></div><p style="margin-top:6px;font-size:12px;color:var(--muted)">Low — appropriate given the reinvestment runway. <span class="t tf">[F]</span></p></div>
+<div class="card"><h3>Empire-building test</h3><p><b class="pos">Mostly passes</b> — capital into the high-return core, internally funded. <b>Watch:</b> the consumer (Sintex) &amp; power (WCPGL) diversifications and intra-family entity transfers are where drift could start. <span class="t to">[O]</span></p></div>
+</div>
+<div class="conf"><b>Confidence: MEDIUM-HIGH.</b></div>
+`},
+
+{n:'11',label:'Concall',title:'Concall forensics',bud:'≤500w',body:`
+<div class="callout"><div class="ct">Source caveat</div>
+No primary transcript uploaded, and the Q1FY27 call is <b>27-Jul-2026 (today)</b>. This tab rests on the presentation, the StockScans guidance summary and press coverage — <b>treat as secondary.</b></div>
+<div class="grid2">
+<div class="card"><h3>Repeated questions / non-answers</h3>
+<ul>
+<li>Firm-order vs LOI split of ₹24,750cr — management repeats "$2.5bn, almost booked to FY28" <span class="flag">without the split → a repeated non-answer</span>.</li>
+<li>US LSAW + Saudi commissioning timing — "on track" / "progressing well".</li>
+<li>Sintex path to profitability.</li>
+</ul><span class="t to">[O]</span></div>
+<div class="card"><h3>Hedging vs commitment</h3><p>Hedged, directional phrasing on <b>order book &amp; timelines</b> ("almost booked," "progressing well") vs firm commitment on <b>margin/ROCE guardrails</b>. Trust the quantified guardrails; discount the narrative. <span class="t tf">[F, quotes ≤15w]</span></p></div>
+</div>
+<div class="callout"><div class="ct">What management doesn't disclose — often the loudest signal</div>
+<b>No line-pipe-vs-DI-vs-geography split; no firm/LOI order-book breakdown; no plant-level asset turns.</b> The exact numbers needed to underwrite the growth precisely are absent. <span class="t to">[O]</span></div>
+<div class="card"><h3>Would I hand them my money on the call evidence?</h3><p>The commitments they <b>quantify</b> (ROCE &gt;20%, net-cash, EBITDA) they <b>deliver</b>; the ones they <b>hedge</b> (revenue, timelines, order quality) they <b>slip</b>. <span class="t to">[O]</span></p></div>
+<div class="conf"><b>Confidence: LOW-MEDIUM</b> — the Q4FY26 &amp; Q1FY27 transcripts would move this to HIGH and sharpen tabs 12/15.</div>
+`},
+
+{n:'12',label:'Walk-talk',title:'Guidance & walk-the-talk audit',bud:'table + 300w',body:`
+<div class="card"><h3>Guidance scorecard (24 tracked items)</h3>
+<div class="chartbox" style="height:260px"><canvas id="c12"></canvas></div>
+<p class="cap">Delivered/Beat 6 · On-track 10 · Partial 4 · Pending 4. <span class="src">Guidance report · Jul 26</span></p></div>
+<div class="card"><h3>Key items</h3>
+<div style="overflow-x:auto"><table><thead><tr><th>Item</th><th class="n">Guided</th><th class="n">Actual</th><th>Verdict</th></tr></thead><tbody>
+<tr><td>FY26 EBITDA</td><td class="n">2,200</td><td class="n">2,371</td><td class="g">Beat +8%</td></tr>
+<tr><td>FY26 ROCE</td><td class="n">&gt;20%</td><td class="n">22.3%</td><td class="g">Delivered</td></tr>
+<tr><td>FY25 Revenue</td><td class="n">17,500-18,500</td><td class="n r">13,978</td><td class="r">Big miss −20%</td></tr>
+<tr><td>FY26 Revenue</td><td class="n">~17,500</td><td class="n">16,770</td><td class="r">Miss −4%</td></tr>
+<tr><td>Saudi LSAW</td><td class="n">Q4FY26</td><td class="n r">→FY27</td><td class="r">Slipped</td></tr>
+<tr><td>TMT utilisation</td><td class="n">70-80%</td><td class="n r">62%</td><td class="r">Miss</td></tr>
+<tr><td>Net debt/EBITDA</td><td class="n">&lt;0.5x</td><td class="n g">net cash</td><td class="g">Delivered</td></tr>
+</tbody></table></div></div>
+<div class="callout"><div class="ct">The pattern — and it's useful</div>
+Management <b>systematically over-guides revenue &amp; timelines and under-guides margins/returns.</b> Revenue missed 20% (FY25) &amp; 4% (FY26); every EBITDA/ROCE guide met or beaten; project dates slip ~1yr. <b>Delivers on profitability, disappoints on top-line/timing.</b> <span class="t tf">[F]</span></div>
+<div class="card"><h3>Reading the FY27 guide (₹20,000cr rev / ₹2,850cr EBITDA)</h3>
+<ul>
+<li><span class="flag">Revenue ₹20,000cr (+19%) — aggressive.</span> Q1 annualises to ₹16,300cr (below FY26). Realistic base ~₹17,500–18,500cr. <span class="t te">[E]</span></li>
+<li><b class="pos">EBITDA ₹2,850cr — credible-to-conservative.</b> Q1 ₹756cr at 18.5% annualises ₹3,024cr; could be beaten even if revenue misses. <span class="t te">[E]</span></li>
+</ul></div>
+<div class="conf"><b>Confidence: MEDIUM-HIGH</b> on the track-record pattern; the FY27 read is an estimate.</div>
+`},
+
+{n:'13',label:'Ownership',title:'Ownership & liquidity',bud:'≤300w',body:`
+<div class="chartbox" style="height:270px"><canvas id="c13"></canvas></div>
+<p class="cap">Shareholding Mar-26 vs Jun-26 (%): FIIs added ~3.4 pts into the run-up; DII &amp; public trimmed; promoter flat.</p>
+<div class="grid2">
+<div class="card"><h3>Read</h3><p><b>FIIs added ~3.4 pts in Q1FY27</b> (to 14.61%; +2.5 YoY) — meaningful accumulation. <span class="flag">Double-edged: crowded, FII-sensitive positioning</span> — a governance/cycle scare could trigger fast outflows. Fund-level detail &amp; bulk deals: <span class="nd">NOT AVAILABLE</span>. <span class="t tf">[F]</span></p></div>
+<div class="card"><h3>Liquidity — a non-issue</h3>
+<div class="kv"><span class="kk">Avg daily traded value</span><span class="vv g">~₹613 cr</span></div>
+<div class="kv"><span class="kk">Beta</span><span class="vv">1.25</span></div>
+<p style="margin-top:6px;font-size:12px;color:var(--muted)"><b class="pos">Fully tradeable at size.</b> Unlike a typical smallcap, the constraint here is valuation &amp; volatility, not liquidity. <span class="t tf">[F]</span></p></div>
+</div>
+<div class="conf"><b>Confidence: HIGH</b> on liquidity; MEDIUM on ownership (no fund-level detail).</div>
+`},
+
+{n:'14',label:'Variant',title:'Variant perception',bud:'≤400w',body:`
+<div class="card"><h3>What the market believes</h3><p>A multi-year global pipe <b>supercycle</b> (US LNG + AI-data-centre power + oil resurgence; Aramco capex; India water) + new US/Saudi capacity = <b>structural compounding</b>, justifying a re-rating from cyclical ~13–15x to a compounder multiple. The stock doubled in six months on this. <span class="t tf">[F]</span></p></div>
+<div class="grid2">
+<div class="card"><h3>What consensus under-weights</h3>
+<ul>
+<li><span class="flag">It's a cyclical</span> — margins collapsed in the last downcycle; 24–26x near ATH prices out a turn.</li>
+<li>Reported earnings repeatedly <b>flattered by divestment gains</b> — growth looks smoother/larger than operating reality.</li>
+<li>FY27 revenue guide <b>aggressive</b> vs a two-miss track record.</li>
+<li>Permanent <b>governance tax</b> (40%+ dissent, family board, RPTs).</li>
+</ul></div>
+<div class="card"><h3>The genuine variant</h3><p><b>The EBITDA/margin trajectory is more durable than the volume-driven bulls assume</b> — mix to US/DI/value-added + steel pass-through means <b>EBITDA can beat even if revenue disappoints</b> (Q1FY27 already 18.5%). The bulls may be right on profits via margin even if wrong on volume. <span class="t to">[O]</span></p></div>
+</div>
+<div class="callout"><div class="ct">Is there an exploitable edge at CMP? Marginally, no.</div>
+This is a well-understood, high-quality, <b>fully-to-fairly-priced cyclical.</b> The variant isn't "it's cheap" (it isn't) — it's "margins are stickier than the volume story," and that's largely already in a 24–26x multiple. <b>"Fairly priced, no edge" is the finding.</b></div>
+<div class="card"><h3>Next narrative-moving dates</h3><p><span class="pill a">Q1FY27 concall 27-Jul-26</span> <span class="pill">US LSAW commissioning end-CY26</span> <span class="pill">Saudi LSAW/DI FY27</span> <span class="pill">FY27 rev vs ₹20,000cr guide</span></p></div>
+<div class="conf"><b>Confidence: MEDIUM.</b></div>
+`},
+
+{n:'15',label:'Scenarios',title:'Scenarios',bud:'table + 400w',body:`
+<div class="chartbox" style="height:300px"><canvas id="c15"></canvas></div>
+<p class="cap">Bear/Base/Bull target price (FY29E exit) with CMP ₹1,597 and probability-weighted ₹1,566 reference lines.</p>
+<div class="card"><h3>Bottom-up to FY29E</h3>
+<div style="overflow-x:auto"><table><thead><tr><th></th><th class="n r">Bear 25%</th><th class="n a">Base 50%</th><th class="n g">Bull 25%</th></tr></thead><tbody>
+<tr><td>Key driver</td><td class="n">O&amp;G softens; ramps slow</td><td class="n">~12% CAGR; margins hold</td><td class="n">Full ramp; mix lifts</td></tr>
+<tr><td>Revenue FY29E</td><td class="n">~19,400</td><td class="n">~23,600</td><td class="n">~25,800</td></tr>
+<tr><td>EBITDA / margin</td><td class="n">2,330 / 12%</td><td class="n">3,300 / 14%</td><td class="n">4,000 / 15.5%</td></tr>
+<tr><td>Clean EPS</td><td class="n">₹59</td><td class="n">₹85</td><td class="n">₹108</td></tr>
+<tr><td>Exit P/E</td><td class="n">14x</td><td class="n">18x</td><td class="n">22x</td></tr>
+<tr class="hi"><td>Target price</td><td class="n r">₹826</td><td class="n a">₹1,530</td><td class="n g">₹2,376</td></tr>
+<tr class="hi"><td>vs CMP</td><td class="n r">−48%</td><td class="n r">−4%</td><td class="n g">+49%</td></tr>
+</tbody></table></div>
+<p style="margin-top:6px"><b>Probability-weighted EV = ₹1,566 ≈ CMP.</b> <span class="t te">[E]</span></p></div>
+<div class="callout"><div class="ct">The bear case, written as if short</div>
+Oil drops / LNG oversupplies / US midstream pauses just as Little Rock ramps into a softening market; the book converts slower, margin reverts to ~12%, the "structural growth" story breaks and 26x compresses to 14x on flat earnings → <span class="flag">₹826, a ~48% loss</span>. The base rate for this is not low — it happened in FY22–23. <span class="t to">[O]</span></div>
+<p style="font-size:12px;color:var(--muted)">At CMP you pay full price for the base case, with the bull as your only upside and a real ~48% cyclical downside. Prob-weighted FV = current price = <b>no margin of safety.</b></p>
+<div class="conf"><b>Confidence: MEDIUM</b> — scenarios bottom-up &amp; defensible; forward EPS is estimate, not sourced consensus.</div>
+`},
+
+{n:'16',label:'Valuation',title:'Valuation',bud:'≤400w',body:`
+<div class="callout"><div class="ct">The P/E depends entirely on which EPS you use</div>
+<b>18.2x</b> on TTM EPS ₹87.6 <i>(includes the ₹548cr one-time EPIC gain)</i> · <b>~26x</b> on FY26 clean EPS ₹61.2 · ~24x on TTM clean EPS ~₹66.8 <span class="t te">[E]</span> · Morningstar normalized 23.3x. <b>Operative figure: ~24–26x clean. The "18x" headline is an artifact — do not use it.</b></div>
+<div class="chartbox" style="height:270px"><canvas id="c16"></canvas></div>
+<p class="cap">Clean P/E vs the stock's own history: it trades ~55–65% ABOVE its 5-year median.</p>
+<div class="grid2">
+<div class="card"><h3>Current multiples</h3>
+<div class="kv"><span class="kk">EV/EBITDA</span><span class="vv">17.3x</span></div>
+<div class="kv"><span class="kk">P/B</span><span class="vv">4.6x</span></div>
+<div class="kv"><span class="kk">P/S</span><span class="vv">2.4x</span></div>
+<div class="kv"><span class="kk">5Y median P/E</span><span class="vv a">15.6x</span></div>
+<div class="kv"><span class="kk">3Y median P/E</span><span class="vv a">13.6x</span></div>
+<p style="margin-top:6px;font-size:11px;color:var(--faint)">TradingView shows EV/EBITDA 9.1x — unreconciled, not used. <span class="src">Stockscans · Jul 26</span></p></div>
+<div class="card"><h3>Mean-reversion FV (clean FY26 EPS ₹61.2)</h3>
+<div class="kv"><span class="kk">at 15.6x</span><span class="vv r">₹955</span></div>
+<div class="kv"><span class="kk">at 18x</span><span class="vv r">₹1,102</span></div>
+<div class="kv"><span class="kk">at 22x</span><span class="vv r">₹1,347</span></div>
+<p style="margin-top:6px;font-size:12px;color:var(--muted)"><b>Every anchor sits well below CMP ₹1,597</b> — the gap is the market pricing FY27–29 growth. <span class="t te">[E]</span></p></div>
+</div>
+<div class="callout"><div class="ct">What's priced in</div>
+At ~26x near an all-time high, the price embeds <b>sustained mid-teens+ earnings growth with no cycle downturn and no multiple compression</b>. For a demonstrably cyclical business, that's optimistic. <b>Margin of safety: thin-to-none.</b> DCF not attempted (insufficient sourced inputs — a number would be false precision).</div>
+<div class="conf"><b>Confidence: MEDIUM-HIGH</b> — current multiples &amp; own-history band sourced; forward is estimate.</div>
+`},
+
+{n:'17',label:'Risks',title:'Risks & pre-mortem',bud:'≤400w',body:`
+<div class="card"><h3>18 months out, the stock is down 50%. What happened?</h3>
+<ul>
+<li><b>1 · The cycle turned.</b> Oil weakens / LNG oversupplies / US midstream pauses; US plant ramps into softening demand; margin reverts to ~11–12% and 26x compresses to ~14x. <i>Leading indicator:</i> order book stalls below ₹22–23k cr; US spiral util &lt;80%.</li>
+<li><b>2 · Execution + margin disappointment.</b> US LSAW + Saudi slip 2–3 quarters <b>and</b> ramp below 150–200 KMT; FY27 revenue misses ₹20,000cr by &gt;10%. <i>Leading indicator:</i> commissioning delays; first-year guide cut; TMT util stays ~60%.</li>
+<li><b>3 · Governance / positioning event.</b> A large RPT or chairman-pay escalation spooks the FIIs who just added 3.4 pts; crowded positioning unwinds. <i>Leading indicator:</i> proxy red flags; FII selling; promoter drift accelerating.</li>
+</ul></div>
+<div class="card"><h3>Risk register (Probability × Impact)</h3>
+<table><thead><tr><th>Risk</th><th class="n">P</th><th class="n">I</th></tr></thead><tbody>
+<tr class="hi"><td>Valuation / multiple compression (26x near ATH)</td><td class="n a">M</td><td class="n r">H</td></tr>
+<tr><td>Commodity / O&amp;G-capex cycle</td><td class="n a">M</td><td class="n r">H</td></tr>
+<tr><td>Execution (commissioning + ramp)</td><td class="n a">M</td><td class="n a">M</td></tr>
+<tr><td>Governance / RPT / promoter pay</td><td class="n a">M</td><td class="n a">M</td></tr>
+<tr><td>Order-book quality (opaque firm/LOI)</td><td class="n">L-M</td><td class="n a">M</td></tr>
+<tr><td>Crowded FII positioning unwind</td><td class="n a">M</td><td class="n a">M</td></tr>
+<tr><td>Currency (US$ loan, KSA/EPIC)</td><td class="n g">L</td><td class="n">L-M</td></tr>
+<tr><td>Liquidity</td><td class="n g">L</td><td class="n g">L</td></tr>
+</tbody></table></div>
+<div class="callout"><div class="ct">The two that matter most — and they're correlated</div>
+<b>Multiple compression and the cycle.</b> At 26x near an all-time high, the stock has little room for the ordinary disappointments a cyclical serves up.</div>
+<div class="conf"><b>Confidence: HIGH</b> — risks well-identified from the data.</div>
+`},
+
+{n:'18',label:'Technicals',title:'Technicals (weekly chart supplied)',bud:'conditional',body:`
+<p style="font-size:12px;color:var(--muted)">Read from the supplied TradingView weekly chart only. <b>Subordinate to the fundamental verdict.</b></p>
+<div class="grid2">
+<div class="card"><h3>Trend &amp; stage</h3>
+<ul>
+<li><b>Stage-2 established uptrend</b> (S1→S2, 16 periods). <span class="t tf">[F]</span></li>
+<li>Price ₹1,596.9 above all EMAs — <b>fast ₹1,453 / med ₹1,302 / slow ₹1,134</b> (clean bullish stack). <span class="t tf">[F]</span></li>
+<li>Daily trend: <span class="nd">NOT AVAILABLE</span> (weekly only).</li>
+</ul></div>
+<div class="card"><h3>Momentum, RS &amp; participation</h3>
+<ul>
+<li>RS vs CNX500: Strong ↑, <b>+26.5% vs RS MA</b>. <span class="t tf">[F]</span></li>
+<li>Momentum Strong ↑↑; <b>volume expanding (₹613.6cr, rising) → move is volume-confirmed</b>; PEAD strong. <span class="t tf">[F]</span></li>
+<li>Beta 1.25. RSI: <span class="nd">NOT AVAILABLE</span> (chart shows RS/RVOL/PEAD, no RSI).</li>
+</ul></div>
+</div>
+<div class="grid2">
+<div class="chartbox" style="height:250px"><canvas id="c18a"></canvas></div>
+<div class="chartbox" style="height:250px"><canvas id="c18b"></canvas></div>
+</div>
+<p class="cap">Left — how far each EMA sits below price (%). Right — key-levels ladder: supports (EMAs) &amp; resistance (ATH) with CMP marked. <span class="t te">[E, derived]</span></p>
+<div class="callout"><div class="ct">Risk-reward from CMP — unfavourable</div>
+To nearest support (fast EMA ₹1,453) ≈ <b>−9%</b>; to ATH resistance ₹1,698.8 ≈ <b>+6%</b>. <b>"Not in pullback zone"</b> — no low-risk entry; buying now is chasing. <span class="t tf">[F]</span> <span class="t te">[E]</span></div>
+<div class="card"><h3>Technical verdict</h3><p>Strong, volume-confirmed uptrend, but <b>extended and at poor near-term risk-reward with no pullback entry.</b> A technician waits for a pullback to the ₹1,450 / ₹1,300 EMA zone. <b>This agrees with the fundamental "accumulate on a pullback" stance.</b> <span class="t to">[O]</span></p></div>
+<div class="conf"><b>Confidence: MEDIUM</b> — single weekly snapshot; no daily/RSI.</div>
+`},
+
+{n:'19',label:'Sizing',title:'Position sizing',bud:'≤150w',body:`
+<div class="grid2">
+<div class="card"><h3>Inputs</h3>
+<div class="kv"><span class="kk">Conviction (business)</span><span class="vv a">Medium</span></div>
+<div class="kv"><span class="kk">Conviction (price)</span><span class="vv r">Low</span></div>
+<div class="kv"><span class="kk">Liquidity constraint</span><span class="vv g">Non-binding</span></div>
+<div class="kv"><span class="kk">Prob-weighted downside</span><span class="vv r">bear −48% @ 25%</span></div>
+<div class="kv"><span class="kk">PW fair value</span><span class="vv">≈ CMP</span></div>
+</div>
+<div class="card"><h3>Recommendation</h3>
+<ul>
+<li><b>New money:</b> a <b>1–2% starter at most</b>, bulk held back to add on a pullback to <b>₹1,450 / ₹1,300 (EMA)</b>, or on confirmation the cycle/margin holds (US LSAW ramping, book &gt;₹25k cr, margin &gt;16%).</li>
+<li><b>Existing holders (from lower):</b> hold &amp; trail; don't average up here.</li>
+<li><b>Do NOT run a large position</b> — the dominant risk (cyclical multiple compression at 26x near ATH) is un-hedgeable and correlated. High quality ≠ large size at this entry.</li>
+</ul></div>
+</div>
+<div class="callout" style="border-color:var(--accent);border-left-color:var(--accent);background:rgba(240,165,0,.06)">
+<div class="ct" style="color:var(--accent)">Overall</div>
+A high-quality, net-cash, well-run global pipe leader with real tailwinds — <b>fully-to-fairly valued after doubling in six months, on a cyclical whose reported earnings are flattered by divestment gains, carrying a persistent governance discount.</b> Own it on a pullback, not at an all-time high on an EPIC-inflated "18x" that is really ~26x. <span class="t to">[O]</span></div>
+<div class="conf"><b>Confidence: MEDIUM-HIGH.</b> Data uncertainties that would sharpen this: Q4FY26 + Q1FY27 concall transcripts, the FY26 AR RPT/segment notes, a fund-level ownership feed.</div>
+`}
+];
+
+/* ---------- render nav + panels ---------- */
+const main = document.getElementById('main');
+const navTop = document.getElementById('navTop');
+const navBot = document.getElementById('navBot');
+const drawn = {};
+
+TABS.forEach((t,i)=>{
+  const p=document.createElement('section');
+  p.className='panel'+(i===0?' on':'');
+  p.id='p'+t.n;
+  p.innerHTML=`<div class="ptop"><span class="pn">${t.n}</span><h2>${t.title}</h2><span class="bud">${t.bud}</span></div>`+t.body;
+  main.appendChild(p);
+
+  const bt=document.createElement('button');
+  bt.className=(i===0?'on':'');
+  bt.innerHTML=`<span class="nn">${t.n}</span>${t.label}`;
+  bt.onclick=()=>activate(i);
+  navTop.appendChild(bt);
+
+  const bb=document.createElement('button');
+  bb.className=(i===0?'on':'');
+  bb.innerHTML=`<span class="nn">${t.n}</span><span class="nl">${t.label}</span>`;
+  bb.onclick=()=>activate(i);
+  navBot.appendChild(bb);
+});
+main.appendChild(Object.assign(document.createElement('div'),{className:'foot',innerHTML:'Welspun Corp Ltd · Deep-Dive Dashboard · a view over the Phase-1 memo · not investment advice · figures carry source+period tags in the memo'}));
+
+function activate(i){
+  const t=TABS[i];
+  document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('on',j===i));
+  [navTop,navBot].forEach(nav=>[...nav.children].forEach((b,j)=>b.classList.toggle('on',j===i)));
+  const active=navBot.children[i]; if(active) active.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(!drawn[t.n]){drawTab(t.n);drawn[t.n]=true;}
+}
+
+/* ---------- Chart.js setup ---------- */
+Chart.defaults.font.family="'JetBrains Mono',monospace";
+Chart.defaults.font.size=10;
+Chart.defaults.color='#8a94a6';
+const AX={grid:{color:'rgba(23,35,59,.7)'},ticks:{color:'#8a94a6'}};
+const C={am:'#f0a500',red:'#ff5964',grn:'#37d39b',blu:'#5aa9ff',pur:'#b48cff',mut:'#8a94a6'};
+
+// value-label plugin: skips reference lines (pointRadius 0) and doughnut arcs; per-dataset formatter
+const valLabels={
+  id:'valLabels',
+  afterDatasetsDraw(chart,args,opts){
+    const {ctx}=chart;
+    chart.data.datasets.forEach((ds,di)=>{
+      if(ds._noLabel) return;
+      const meta=chart.getDatasetMeta(di);
+      if(meta.type==='doughnut'||meta.type==='pie') return;
+      if(ds.type==='line' && ds.pointRadius===0) return;
+      meta.data.forEach((el,idx)=>{
+        const v=ds.data[idx]; if(v===null||v===undefined) return;
+        const fmt=ds._fmt?ds._fmt(v):v;
+        ctx.save();
+        ctx.font="700 10px 'JetBrains Mono'";
+        ctx.fillStyle=ds._labelColor||'#e8edf6';
+        ctx.textAlign='center';
+        const y=(ds.type==='line')?el.y-8:el.y-6;
+        ctx.fillText(fmt,el.x,y);
+        ctx.restore();
+      });
+    });
+  }
+};
+
+function drawTab(n){
+  if(n==='07'){
+    new Chart(document.getElementById('c07a'),{type:'bar',
+      data:{labels:['FY20','FY21','FY22','FY23','FY24','FY25','FY26','TTM'],
+        datasets:[
+          {label:'Revenue (₹cr)',data:[9957,7153,6505,9758,17340,13978,16770,17300],backgroundColor:'rgba(90,169,255,.55)',borderColor:C.blu,borderWidth:1,yAxisID:'y',_noLabel:true},
+          {type:'line',label:'OPM %',data:[11.7,11.1,7.3,5.0,9.0,11.9,13.3,13.9],borderColor:C.am,backgroundColor:C.am,tension:.3,yAxisID:'y1',_noLabel:true,pointRadius:3}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},
+        scales:{y:{...AX,position:'left',title:{display:true,text:'₹cr',color:C.mut}},y1:{...AX,position:'right',grid:{drawOnChartArea:false},ticks:{color:C.am,callback:v=>v+'%'}},x:AX}}});
+    new Chart(document.getElementById('c07b'),{type:'line',
+      data:{labels:['FY20','FY21','FY22','FY23','FY24','FY25','FY26'],
+        datasets:[
+          {label:'ROCE %',data:[30.8,23.1,11.8,7.1,22.8,30.2,20.5],borderColor:C.am,backgroundColor:C.am,tension:.3,pointRadius:3,_noLabel:true},
+          {label:'ROE %',data:[21.5,20.6,10.0,4.2,20.3,25.6,17.7],borderColor:C.grn,backgroundColor:C.grn,tension:.3,pointRadius:3,_noLabel:true},
+          {label:'~Cost of capital [E]',data:[13,13,13,13,13,13,13],borderColor:C.mut,borderDash:[5,4],pointRadius:0,borderWidth:1,_noLabel:true}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:{y:{...AX,ticks:{color:'#8a94a6',callback:v=>v+'%'}},x:AX}}});
+    new Chart(document.getElementById('c07c'),{type:'bar',
+      data:{labels:['FY20','FY21','FY22','FY23','FY24','FY25','FY26'],
+        datasets:[
+          {label:'Capital employed (₹cr)',data:[4061,5098,6485,8075,7546,8541,11513],backgroundColor:'rgba(180,140,255,.4)',borderColor:C.pur,borderWidth:1,yAxisID:'y',_noLabel:true},
+          {type:'line',label:'EBIT (₹cr)',data:[1249,1178,762,577,1718,2582,2359],borderColor:C.am,backgroundColor:C.am,tension:.3,pointRadius:3,yAxisID:'y',_noLabel:true}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:{y:{...AX},x:AX}}});
+  }
+  if(n==='08'){
+    new Chart(document.getElementById('c08'),{type:'bar',
+      data:{labels:['Σ CFO','Σ EBITDA','Σ PAT'],
+        datasets:[{label:'Cumulative FY18–26 (₹cr)',data:[9075,9531,7067],
+          backgroundColor:[C.grn,C.blu,C.am],borderWidth:0,
+          _fmt:v=>'₹'+v.toLocaleString('en-IN'),_labelColor:'#e8edf6'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{...AX},x:AX}}});
+  }
+  if(n==='12'){
+    new Chart(document.getElementById('c12'),{type:'doughnut',
+      data:{labels:['Delivered/Beat','On-track','Partial','Pending'],
+        datasets:[{data:[6,10,4,4],backgroundColor:[C.grn,C.blu,C.am,'#5a6577'],borderColor:'#0a1220',borderWidth:2,_noLabel:true}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'58%',plugins:{legend:{position:'right',labels:{boxWidth:12,padding:10}}}}});
+  }
+  if(n==='13'){
+    new Chart(document.getElementById('c13'),{type:'bar',
+      data:{labels:['Promoter','FII','DII','Public'],
+        datasets:[
+          {label:'Mar-26',data:[49.73,11.23,21.49,17.55],backgroundColor:'rgba(138,148,166,.5)',borderColor:C.mut,borderWidth:1,_fmt:v=>v+'%',_labelColor:'#8a94a6'},
+          {label:'Jun-26',data:[49.73,14.61,19.95,15.70],backgroundColor:'rgba(240,165,0,.6)',borderColor:C.am,borderWidth:1,_fmt:v=>v+'%',_labelColor:'#f0a500'}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:{y:{...AX,ticks:{color:'#8a94a6',callback:v=>v+'%'}},x:AX}}});
+  }
+  if(n==='15'){
+    new Chart(document.getElementById('c15'),{type:'bar',
+      data:{labels:['Bear','Base','Bull'],
+        datasets:[
+          {label:'Target price (₹)',data:[826,1530,2376],backgroundColor:[C.red,C.am,C.grn],borderWidth:0,_fmt:v=>'₹'+v.toLocaleString('en-IN'),_labelColor:'#e8edf6'},
+          {type:'line',label:'CMP ₹1,597',data:[1597,1597,1597],borderColor:C.blu,borderDash:[6,4],pointRadius:0,borderWidth:1.5,_noLabel:true},
+          {type:'line',label:'PW value ₹1,566',data:[1566,1566,1566],borderColor:C.pur,borderDash:[3,3],pointRadius:0,borderWidth:1.5,_noLabel:true}
+        ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:{y:{...AX,ticks:{color:'#8a94a6',callback:v=>'₹'+v}},x:AX}}});
+  }
+  if(n==='16'){
+    new Chart(document.getElementById('c16'),{type:'bar',
+      data:{labels:['Clean P/E now','5Y median','3Y median','Industry med*'],
+        datasets:[{label:'P/E (x)',data:[25.5,15.6,13.6,26.2],
+          backgroundColor:[C.red,C.am,C.am,'#5a6577'],borderWidth:0,_fmt:v=>v+'x',_labelColor:'#e8edf6'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{...AX,ticks:{color:'#8a94a6',callback:v=>v+'x'}},x:AX}}});
+  }
+  if(n==='18'){
+    new Chart(document.getElementById('c18a'),{type:'bar',
+      data:{labels:['Fast EMA','Med EMA','Slow EMA'],
+        datasets:[{label:'% below price',data:[9.0,18.5,29.0],backgroundColor:[C.grn,C.am,C.blu],borderWidth:0,_fmt:v=>'−'+v+'%',_labelColor:'#e8edf6'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'EMA distance below CMP',color:C.mut}},scales:{y:{...AX,ticks:{color:'#8a94a6',callback:v=>v+'%'}},x:AX}}});
+    new Chart(document.getElementById('c18b'),{type:'bar',indexAxis:'y',
+      data:{labels:['R1 · ATH 1,698.8','CMP 1,596.9','S1 · fast EMA 1,453','S2 · med EMA 1,302','S3 · slow EMA 1,134'],
+        datasets:[{label:'₹',data:[1698.8,1596.9,1453,1302,1134],
+          backgroundColor:[C.red,C.am,'#37d39b','rgba(55,211,155,.6)','rgba(55,211,155,.4)'],borderWidth:0,_fmt:v=>'₹'+v.toLocaleString('en-IN'),_labelColor:'#e8edf6'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Key levels ladder',color:C.mut}},scales:{x:{...AX,min:1000},y:AX}}});
+  }
+}
+
+drawTab('01');
+</script>
+</body>
+</html>
