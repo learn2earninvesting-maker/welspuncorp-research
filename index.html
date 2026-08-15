@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welspun Corp — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#04080f;--panel:#0a1220;--bd:#17233b;--acc:#f0a500;--tx:#e8edf6;--mu:#8a94a6;--fa:#5a6577;--red:#ff5964;--grn:#37d39b;--blu:#5aa9ff;--pur:#b48cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:'DM Sans',system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+header{padding:26px 16px 16px;border-bottom:1px solid var(--bd);background:linear-gradient(180deg,#0a1220,#04080f)}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font-family:Syne,sans-serif;font-weight:800;font-size:1.55rem;letter-spacing:-.02em;line-height:1.2}
+.sub{color:var(--mu);font-size:.9rem;margin-top:6px}
+.badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;padding:4px 9px;border-radius:4px;border:1px solid var(--acc);color:var(--acc);margin-bottom:12px}
+.verdict{margin-top:16px;background:#0a1220;border:1px solid var(--bd);border-left:3px solid var(--acc);border-radius:8px;padding:13px 15px;font-size:.92rem;color:#cfd7e4}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:16px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:11px 12px}
+.kpi .l{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.09em;text-transform:uppercase;color:var(--fa)}
+.kpi .v{font-family:'JetBrains Mono',monospace;font-size:1.16rem;font-weight:700;color:var(--acc);margin-top:3px}
+.kpi .n{font-size:.7rem;color:var(--mu)}
+nav{position:sticky;top:0;z-index:50;background:rgba(4,8,15,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;max-width:1040px;margin:0 auto}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;background:none;border:none;border-bottom:2px solid transparent;color:var(--mu);font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;padding:14px 15px;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+@media(min-width:900px){.tabs{justify-content:center}}
+main{padding:20px 16px 70px}
+.panel{display:none}.panel.on{display:block}
+.sect{font-family:Syne,sans-serif;font-weight:700;font-size:1.18rem;letter-spacing:-.01em}
+.sdesc{color:var(--mu);font-size:.85rem;margin:4px 0 16px}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:15px 16px;margin-bottom:13px}
+.card h3{font-family:Syne,sans-serif;font-size:1rem;font-weight:700;margin-bottom:8px}
+.card p{font-size:.92rem;color:#c7d0de;margin-bottom:9px}
+.card p:last-child{margin-bottom:0}
+ul{list-style:none}
+li{font-size:.9rem;color:#c7d0de;padding-left:16px;position:relative;margin-bottom:8px}
+li:before{content:"—";position:absolute;left:0;color:var(--acc)}
+b,strong{color:var(--tx)}
+.call{border-left:3px solid var(--acc);background:rgba(240,165,0,.06);border-radius:0 8px 8px 0;padding:12px 14px;margin:12px 0;font-size:.9rem;color:#dbe3ee}
+.call.r{border-left-color:var(--red);background:rgba(255,89,100,.06)}
+.call.g{border-left-color:var(--grn);background:rgba(55,211,155,.06)}
+.q{border-left:3px solid var(--blu);background:rgba(90,169,255,.05);border-radius:0 8px 8px 0;padding:12px 14px;margin:12px 0;font-size:.9rem;font-style:italic;color:#cfd7e4}
+.q .att{display:block;font-style:normal;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--fa);margin-top:7px;letter-spacing:.05em}
+.tw{overflow-x:auto;margin:10px 0;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;min-width:560px;width:100%;font-family:'JetBrains Mono',monospace;font-size:.76rem}
+th{background:#0d1626;color:var(--fa);text-transform:uppercase;letter-spacing:.06em;font-size:.63rem;font-weight:500;padding:9px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 10px;text-align:right;border-top:1px solid var(--bd);color:#c7d0de;white-space:nowrap}
+tbody tr:nth-child(odd){background:rgba(255,255,255,.012)}
+.src{font-family:'JetBrains Mono',monospace;font-size:.63rem;color:var(--fa);margin-top:6px}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border-radius:3px;margin:0 5px 5px 0}
+.t-h{background:rgba(55,211,155,.13);color:var(--grn);border:1px solid rgba(55,211,155,.3)}
+.t-m{background:rgba(240,165,0,.13);color:var(--acc);border:1px solid rgba(240,165,0,.3)}
+.t-r{background:rgba(255,89,100,.13);color:var(--red);border:1px solid rgba(255,89,100,.3)}
+.t-i{background:rgba(90,169,255,.13);color:var(--blu);border:1px solid rgba(90,169,255,.3)}
+.cw{position:relative;height:280px;margin-top:8px}
+.pos{color:var(--grn)}.neg{color:var(--red)}
+footer{border-top:1px solid var(--bd);padding:16px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--fa)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<span class="badge">Equity Note · Dashboard View</span>
+<h1>Welspun Corp</h1>
+<div class="sub">Value chain, moat, and the financial battery</div>
+<div class="verdict"><b>The verdict in one line:</b> Welspun is hard to replace because it makes steel <i>and</i> pipe under one roof, holds approvals from 50+ oil &amp; gas majors, and has more than 30% market share in both the US and Saudi Arabia. The catch is <b>speed</b> — long approval cycles and new-plant run-in mean the returns from the current build arrive later, not now.</div>
+<div class="kpis">
+<div class="kpi"><div class="l">Revenue FY26</div><div class="v">₹16,770 cr</div><div class="n">OPM 13.3%</div></div>
+<div class="kpi"><div class="l">Return on capital FY26</div><div class="v">20.5%</div><div class="n">hurdle 18–20%</div></div>
+<div class="kpi"><div class="l">Order book</div><div class="v">₹25,350 cr</div><div class="n">record</div></div>
+<div class="kpi"><div class="l">Net debt FY26</div><div class="v">-₹616 cr</div><div class="n">net cash</div></div>
+</div>
+</div></header>
+<nav><div class="tabs" id="tabs"></div></nav>
+<main class="wrap">
+
+<section class="panel" id="p0">
+<div class="sect">The Value Chain</div>
+<div class="sdesc">From iron ore to transmission-ready pipe.</div>
+<div class="card"><h3>Two steel inputs, three welding processes</h3>
+<ul>
+<li><b>Inputs:</b> HSAW and ERW pipes are made from hot-rolled coils; LSAW pipes from hot-rolled plates.</li>
+<li><b>LSAW</b> — 16–60 inch, high wall thickness, onshore and offshore oil &amp; gas.</li>
+<li><b>HSAW</b> — 24–140 inch, onshore oil &amp; gas and water.</li>
+<li><b>ERW / HFIW</b> — 1.5–20 inch, downstream distribution.</li>
+<li>Welspun makes <b>its own plates and coils</b> for pipe manufacturing and other uses like wind towers.</li>
+</ul></div>
+<div class="card"><h3>"One Roof" — upstream steelmaking closes the chain</h3>
+<ul>
+<li>The group merged the steel business (Welspun Steel Limited, unlisted) into itself, adding <b>DRI, steel billets, stainless pipes and stainless bars</b>.</li>
+<li>Foundry-grade outputs: <b>pig iron</b> (for foundries) and <b>stainless bars</b> (oil &amp; gas, defence, auto forging, engineering).</li>
+<li>Management frames it as a <b>"One-Stop Shop: Steel sourcing to ROW/Laying Site — Managing complete SCM"</b>, an integrated model from specialty steel to finished pipes.</li>
+</ul></div>
+<div class="card"><h3>From bare pipe to transmission-ready systems</h3>
+<ul>
+<li><b>Coatings:</b> 3LPE, 3LPP, FBE/DFBE, internal solvent-free, coal tar enamel, cement mortar lining, concrete weight coating.</li>
+<li><b>Value-added finishing:</b> long-radius bending, ID machining of crack-arrestor pipe, double jointing, dump-site and inventory management.</li>
+<li><b>Beyond line pipe:</b> ductile iron (DI) pipes for drinking water (80–1200 mm, K7/K9), TMT rebars for housing, and Sintex polymer water storage.</li>
+</ul>
+<div class="call"><b>The stacking is the point:</b> one vendor can take steel from billet to coated, bent, crack-arrested pipe ready to lay in the ground. That logic runs from transmission (line pipes) to drinking-water distribution (DI) to consumer storage (Sintex) — a "One Water Portfolio" no single-pipe competitor fully matches.</div></div>
+</section>
+
+<section class="panel" id="p1">
+<div class="sect">The Moat</div>
+<div class="sdesc">What makes Welspun hard to replace — and where the "faster" claim fails.</div>
+<div class="card"><h3>Global scale in high-barrier markets</h3>
+<ul>
+<li><b>Three geographies:</b> 2.02 MTPA of line pipe capacity in India and the US, plus 0.375 MTPA in the Saudi associate (as of 30 Jun 2026).</li>
+<li><span class="tag t-h">Leader</span> <b>US:</b> market share exceeding 30%. The Little Rock, Arkansas plant runs HFIW (175 KMTPA) and H-SAW (350 KMTPA) lines.</li>
+<li><span class="tag t-h">Leader</span> <b>Saudi Arabia:</b> the EPIC associate holds more than 30% of the market.</li>
+<li><b>Record order book</b> ~₹25,350 crore, giving clear revenue visibility for over two years in the USA and strong continuity across India and Saudi Arabia.</li>
+</ul></div>
+<div class="card"><h3>Technical approvals are the real entry barrier</h3>
+<ul>
+<li><b>Approvals from 50+ oil &amp; gas majors</b> — this is what qualifies you to bid globally. Clients include Saudi Aramco, Qatar Energy LNG, Total, Shell, Chevron, GAIL and IOCL.</li>
+<li><b>Hydrogen early-mover:</b> qualifications secured for an Australian hydrogen pipeline project after completing the testing programme.</li>
+<li><b>Patented technology</b> leading to higher productivity and high entry barriers.</li>
+<li><b>Tariff insulation:</b> as a local manufacturer in high-barrier markets like the USA and Saudi Arabia, Welspun is described as uniquely insulated from global trade tariffs and protectionism.</li>
+</ul>
+<div class="q">"We have been emphasizing a lot on our development for the new energy, which is carbon capture and hydrogen, and as I mentioned earlier, we are in a significantly better position in the competitive landscape."<span class="att">Q2 FY25 concall</span></div>
+<p>Qualification leadership is early — but commercial timelines are the constraint.</p></div>
+<div class="card"><h3>Better and global, not yet faster</h3>
+<ul>
+<li><span class="tag t-h">Capability</span> Proven execution across critical, high-specification applications including deep offshore and sour-service pipelines; export breakthroughs in Argentina, Australia and the Middle East.</li>
+<li><span class="tag t-r">Speed 1</span> Long approval cycles for hydrogen and carbon-capture pipes can push out commercial timelines.</li>
+<li><span class="tag t-r">Speed 2</span> New greenfield plants inherently carry short-term stabilisation and run-in time before they reach optimal capacity use.</li>
+<li><span class="tag t-r">Speed 3</span> Heavy reliance on large EPC contractors and municipal approvals means delays at the client end defer revenue and squeeze working capital.</li>
+</ul></div>
+</section>
+
+<section class="panel" id="p2">
+<div class="sect">Financial Battery</div>
+<div class="sdesc">Returns recovering through a heavy investment phase, funded without new equity.</div>
+<div class="card"><h3>Four-year trajectory</h3>
+<div class="cw"><canvas id="c_wc1"></canvas></div>
+<div class="tw"><table><thead><tr><th>Period</th><th>ROCE</th><th>D/E</th><th>Net debt ₹ cr</th><th>Revenue ₹ cr</th><th>OPM</th><th>Capex ₹ cr</th></tr></thead><tbody>
+<tr><td>FY23</td><td class="neg">7.1%</td><td>0.71</td><td>+2,159</td><td>9,758</td><td>5.0%</td><td>1,338</td></tr>
+<tr><td>FY24</td><td>22.8%</td><td>0.35</td><td>+877</td><td>17,340</td><td>9.0%</td><td>314</td></tr>
+<tr><td>FY25</td><td class="pos">30.2%</td><td>0.15</td><td class="pos">-152</td><td>13,978</td><td>11.9%</td><td>892</td></tr>
+<tr><td>FY26</td><td>20.5%</td><td>0.26</td><td class="pos">-616</td><td>16,770</td><td>13.3%</td><td>2,575</td></tr>
+</tbody></table></div>
+<div class="src">Source: Reported financials. FY25 return on capital was flattered by ~₹843 cr of one-off gains (EPIC/Nuayaan divestments).</div></div>
+<div class="card"><h3>Returns: recovering through the capex trough</h3>
+<ul>
+<li><b>The trough was self-inflicted:</b> heavy investment in the prior two years pushed return on capital down to 7% in FY23.</li>
+<li><b>Rebound:</b> FY26 reported return on capital is 20.5%; the FY26 annual report claims an annualised figure above 22% and net cash of ₹1,627 crore.</li>
+<li><b>The bar:</b> management holds a minimum return threshold of <b>18–20%</b>; the credit-rating note sets sustained operating return above <b>25%</b> as the upgrade trigger.</li>
+</ul></div>
+<div class="card"><h3>The ₹5,482 crore capex phase</h3>
+<ul>
+<li><b>Scope:</b> HFIW and LSAW plants in the USA, a DI pipes plant in Saudi Arabia, Sintex (plastic pipes and water tanks), and line-pipe capability upgrades in India.</li>
+<li><b>Pace:</b> ~₹900 cr by FY25 close → over ₹1,900 cr by H1 FY26 → ~₹3,500–3,700 cr through FY26, balance in FY27.</li>
+<li><b>Status:</b> the US HFIW line completed 31 Mar 2026; the US LSAW and Saudi DI plants remain in execution into FY27.</li>
+<li><b>Funding:</b> a mix of internal accruals and debt (capex letters of credit), with management committed to staying net-debt-neutral or net-cash over the long term.</li>
+</ul></div>
+<div class="card"><h3>Balance sheet: net cash despite the build</h3>
+<ul>
+<li>Net debt of <b>-₹616 cr</b> in FY26 (cash ~₹2,972 cr), versus +₹2,159 cr in FY23. The annual report puts net cash at ₹1,627 cr.</li>
+<li>Term loans and non-convertible debentures fell from ₹2,522 cr (FY23) to ₹730 cr (FY25).</li>
+<li>Cash partly funded by exits: <b>₹466 cr</b> from the Nuayaan shipyard sale (FY25) and <b>₹378 cr</b> from a 5% EPIC stake sale (Nov 2024).</li>
+<li><span class="tag t-m">Key</span> <b>Capacity headroom:</b> overall utilisation is currently around <b>50%</b>, offering significant upside to revenue and profit over the medium term.</li>
+</ul></div>
+<div class="card"><h3>Valuation context</h3>
+<p>At a market cap of <b>₹49,416 cr</b> (up 112.3% over one year), the stock trades at a <b>P/E of 21.4x</b> and <b>EV/EBITDA of 20.3x</b>, versus three-year medians of <b>13.6x on both</b>.</p>
+<div class="cw" style="height:230px"><canvas id="c_wc2"></canvas></div>
+<div class="call r">The re-rating is pricing in the FY27 capacity epoch <b>before</b> the return benefit of it is visible.</div>
+<div class="src">Source: Latest market data, Valuation metrics.</div></div>
+</section>
+
+<section class="panel" id="p3">
+<div class="sect">Customers &amp; Pricing</div>
+<div class="sdesc">Where the revenue actually comes from, and how sticky each pool is.</div>
+<div class="card"><h3>The conversion model — thin public detail</h3>
+<ul>
+<li><span class="tag t-r">Gap</span> There is <b>no direct management commentary</b> in the available evidence on how steel cost is passed through to customers, or on conversion margins for line pipes.</li>
+<li>What exists: the company formally discloses commodity price risk and hedging under Schedule V of the Listing Regulations — confirming steel exposure is managed, but not quantifying the terms.</li>
+<li><b>Margin read:</b> exports typically command a premium and a growing share of high-margin export markets suggests pricing power is real at the margin, even if the mechanism is undisclosed.</li>
+<li><b>Concentration by segment:</b> more than 50% of revenue comes from oil &amp; gas, tying demand to crude-driven capital spending.</li>
+</ul></div>
+<div class="card"><h3><span class="tag t-h">Sticky</span> Saudi Aramco and EPIC</h3>
+<ul>
+<li><b>Long-term agreement:</b> "We are chosen as one of the vendors for Long Term Agreement with Saudi Aramco, which is a very prestigious event."</li>
+<li>EPIC held a confirmed order book of more than 2.5 years as of Dec 2024; management called FY25 "phenomenal" with clear business continuity for the next 8 quarters, if not more.</li>
+<li><b>Demand pool:</b> Aramco's US$50 bn+ capital plan and extensive desalinated-water transmission networks. Saudi anti-dumping investigations open an import-substitution path for the local DI plant.</li>
+<li><b>Stake monetisation:</b> Welspun held ~26.5% of EPIC and has been selling down in tranches to fund capex.</li>
+</ul></div>
+<div class="card"><h3><span class="tag t-h">Multi-year</span> US midstream: the gas-price logic</h3>
+<p><b>The thesis:</b> cheap, abundant US domestic gas (priced off Henry Hub) versus globally priced LNG makes US gas the marginal fuel for AI data centres and LNG export — which drives demand for transmission pipe.</p>
+<ul>
+<li><b>Evidence anchor:</b> a massive paradigm shift in the US market with surging natural gas demand to power AI data centres and LNG export terminals, opening a multi-year runway for the upgraded HFIW and upcoming LSAW capacities.</li>
+<li><b>Duration:</b> management sees US demand as unabated for the next 3 to 5 years, backing the &gt;30% share with clear revenue visibility for over two years.</li>
+</ul></div>
+<div class="card"><h3><span class="tag t-r">Lumpy</span> Jal Jeevan Mission: funding exposure, not lock-in</h3>
+<ul>
+<li>The DI division held an order book of more than 300,000 tons as of Q4 FY25 — volume, but not certainty.</li>
+<li><b>Funding dependency:</b> management flagged a slowdown in JJM funding over 2–3 quarters; the Jun 2026 SWOT flags below-optimal utilisation from funding crunches and delayed contractor payments.</li>
+<li><b>Offset:</b> ₹67,700 crore for JJM in the FY26 Budget, plus the Ken-Betwa and ERCP river-interlinking projects.</li>
+</ul>
+<div class="call r">This is a project-bid model, <b>not recurring revenue</b>.</div></div>
+</section>
+
+<section class="panel" id="p4">
+<div class="sect">Management &amp; Governance</div>
+<div class="sdesc">The strategic pivot, the B2C leg, and what the public record does and doesn't show.</div>
+<div class="card"><h3>From asset-light pipe maker to integrated industrial house</h3>
+<ul>
+<li><b>Deliberate transformation:</b> the company has been diversifying into related businesses with future growth potential — the DI pipes facility at Anjar, Gujarat and the Sintex BAPL acquisition are part of that strategy.</li>
+<li>Both rating notes describe the same causal chain: diversification depressed returns, the ramp-up repairs them, with ~50% utilisation as the upside.</li>
+<li><b>Execution track record:</b> CareEdge draws comfort from the record of ramping up newly commissioned or acquired assets — DI pipes, TMT bars, and the alloy-to-stainless reconfiguration.</li>
+</ul></div>
+<div class="card"><h3>Sintex: the consumer-facing leg</h3>
+<ul>
+<li><b>Positioning:</b> Sintex is a strong player in storage tanks, part of a rapidly expanding B2C/B2B footprint alongside OPVC pipes.</li>
+<li><b>Scaling:</b> successful commercialisation of OPVC pipes from the Bhopal plant plus widespread state-level empanelment expands the addressable market to <b>~₹85,000 crore</b>.</li>
+<li><span class="tag t-r">Risk</span> New capacity from competitors in domestic DI pipes and OPVC could sustain pricing pressure and require aggressive market defence.</li>
+</ul></div>
+<div class="card"><h3>Governance: what the public record shows</h3>
+<ul>
+<li><b>Promoter loan disclosure:</b> the FY24 annual report states unsecured loans to the promoter group during the year amounted to <b>₹0.00 crore (₹Nil)</b>, alongside standard related-party boilerplate.</li>
+<li><span class="tag t-r">Gap</span> <b>NOT AVAILABLE:</b> the evidence pool does not contain the Forensic Report findings on promoter compensation that this scan was asked to check. The only compensation-adjacent data point is the ₹0.00 crore promoter loan disclosure above.</li>
+<li><b>What the record does support:</b> a disciplined balance sheet (net cash; a "Total Debt/PBILDT below 0.50x" upgrade target) and monetisation of listed stakes to fund capex rather than raising equity.</li>
+</ul></div>
+</section>
+
+<section class="panel" id="p5">
+<div class="sect">Bottom Line</div>
+<div class="sdesc">What holds, what can't be verified, and what to watch.</div>
+<div class="card"><h3>The structural case</h3>
+<p>Welspun's resistance to replacement is <b>structural</b>: approvals from 50+ oil &amp; gas majors, more than 30% share in both the US and Saudi markets, tariff-insulated local plants, and a value chain that runs from DRI and billets to coated, bent, transmission-ready pipe.</p>
+<div class="call g">The financial battery is in a <b>recover-and-invest</b> phase: return on capital back above 20% against an 18–20% hurdle, and net cash of ₹1,627 cr despite a ₹2,532 cr capex year.</div></div>
+<div class="card"><h3><span class="tag t-r">Unverified</span> What can't be checked from the evidence pool</h3>
+<ul>
+<li>The <b>speed</b> claim during the current build — the US LSAW and Saudi DI plants only land in FY27.</li>
+<li>The <b>steel pass-through</b> terms.</li>
+<li><b>Customer concentration</b> by revenue.</li>
+</ul></div>
+<div class="card"><h3><span class="tag t-m">Monitorable</span> The one thing to track</h3>
+<p>At <b>~50% capacity utilisation</b>, the entire upside case rests on "the timely operationalization and profitability of the new capacities, as originally envisaged."</p></div>
+</section>
+
+</main>
+<footer>Dashboard view of the supplied report. No figures added beyond the source.</footer>
+<script>
+var TABS=["Value Chain","Moat","Financials","Customers","Governance","Bottom Line"];
+var tb=document.getElementById("tabs");
+TABS.forEach(function(t,i){var b=document.createElement("button");b.className="tab"+(i===0?" on":"");b.textContent=t;b.onclick=function(){go(i,b)};tb.appendChild(b)});
+document.getElementById("p0").classList.add("on");
+function go(i,b){
+  document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on")});
+  b.classList.add("on");
+  document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("on")});
+  document.getElementById("p"+i).classList.add("on");
+  b.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
+  window.scrollTo({top:0,behavior:"smooth"});
+  draw(i);
+}
+var done={};
+var G="#8a94a6",GRID="rgba(23,35,59,.9)";
+function draw(i){
+  if(done[i])return; done[i]=true;
+  if(i===2){
+    new Chart(document.getElementById("c_wc1"),{type:"bar",data:{labels:["FY23","FY24","FY25","FY26"],datasets:[
+      {type:"bar",label:"Revenue (₹ cr)",data:[9758,17340,13978,16770],backgroundColor:"rgba(240,165,0,.5)",borderColor:"#f0a500",borderWidth:1,yAxisID:"y"},
+      {type:"bar",label:"Capex (₹ cr)",data:[1338,314,892,2575],backgroundColor:"rgba(180,140,255,.5)",borderColor:"#b48cff",borderWidth:1,yAxisID:"y"},
+      {type:"line",label:"ROCE %",data:[7.1,22.8,30.2,20.5],borderColor:"#37d39b",backgroundColor:"#37d39b",tension:.3,yAxisID:"y1"},
+      {type:"line",label:"OPM %",data:[5.0,9.0,11.9,13.3],borderColor:"#5aa9ff",backgroundColor:"#5aa9ff",tension:.3,yAxisID:"y1"}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:G,font:{size:10}}},title:{display:true,text:"Margins climb steadily; FY25 ROCE flattered by one-offs",color:"#e8edf6",font:{size:11}}},scales:{
+      x:{ticks:{color:G},grid:{color:GRID}},
+      y:{position:"left",ticks:{color:G},grid:{color:GRID},title:{display:true,text:"₹ cr",color:G}},
+      y1:{position:"right",min:0,max:35,ticks:{color:G},grid:{display:false},title:{display:true,text:"%",color:G}}}}});
+    new Chart(document.getElementById("c_wc2"),{type:"bar",data:{labels:["P/E","EV/EBITDA"],datasets:[
+      {label:"Current",data:[21.4,20.3],backgroundColor:"#f0a500"},
+      {label:"3-Yr median",data:[13.6,13.6],backgroundColor:"#5a6577"}
+    ]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:G,font:{size:10}}},title:{display:true,text:"Re-rated well above its own history",color:"#e8edf6",font:{size:12}}},scales:{x:{ticks:{color:G},grid:{color:GRID}},y:{ticks:{color:G},grid:{display:false}}}}});
+  }
+}
+</script>
+</body>
+</html>
